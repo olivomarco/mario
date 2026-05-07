@@ -976,7 +976,7 @@ const PITCH = [
   { slide:7, text:"The hotel that never makes a guest wait for a room that's already ready. Let's build Mario." }
 ];
 
-const TOTAL_SECS = 120; // target 2 minutes
+const TOTAL_SECS = 100; // ~2 minutes at 1.12x rate
 
 // ---------- UI refs ----------
 const bar      = document.getElementById('tts-bar');
@@ -1045,7 +1045,7 @@ function setPlaying(val){
 
 function updateProgress(){
   fill.style.width = Math.min(elapsed/TOTAL_SECS*100,100)+'%';
-  timeEl.textContent= fmt(elapsed)+' / '+fmt(TOTAL_SECS);
+  timeEl.textContent= fmt(elapsed)+' / 2:00';
 }
 
 // ---------- build & queue utterances ----------
@@ -1054,7 +1054,7 @@ function buildUtterances(){
   speechSynthesis.cancel();
   PITCH.forEach((seg,i)=>{
     const u=new SpeechSynthesisUtterance(seg.text);
-    u.rate  = 0.93;
+    u.rate  = 1.12;
     u.pitch = 1.05;
     u.lang  = 'en-US';
     // pick a decent voice if available
