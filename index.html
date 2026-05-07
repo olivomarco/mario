@@ -330,7 +330,73 @@ section {
             font-family:'DM Mono',monospace; font-size:.6rem;
             letter-spacing:.15em; color:var(--cream-30); }
 
-/* ─── RESPONSIVE ─────────────────────────────────────────────── */
+/* ── TTS PLAYER BAR ───────────────────────────────────────── */
+#tts-bar {
+  position:fixed; bottom:2.2rem; left:50%; transform:translateX(-50%);
+  z-index:600;
+  background:rgba(7,7,15,.88); backdrop-filter:blur(18px);
+  border:1px solid rgba(201,168,76,.25); border-radius:60px;
+  display:flex; align-items:center; gap:1rem;
+  padding:.7rem 1.4rem .7rem 1rem;
+  box-shadow:0 8px 40px rgba(0,0,0,.55), 0 0 0 1px rgba(201,168,76,.08);
+  transition:opacity .4s, transform .4s;
+}
+#tts-bar.hidden { opacity:0; transform:translateX(-50%) translateY(80px); pointer-events:none; }
+
+#tts-play {
+  width:40px; height:40px; border-radius:50%;
+  background:var(--gold); border:none; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0; transition:transform .2s, background .2s;
+}
+#tts-play:hover { transform:scale(1.1); background:var(--gold-lt); }
+#tts-play svg { width:14px; height:14px; fill:var(--ink); }
+
+#tts-progress-wrap {
+  width:180px; height:3px; background:rgba(240,236,228,.1); border-radius:3px;
+  position:relative; cursor:pointer;
+}
+#tts-progress-fill {
+  height:100%; border-radius:3px; width:0;
+  background:linear-gradient(90deg,var(--gold),var(--teal));
+  transition:width .4s linear;
+  pointer-events:none;
+}
+#tts-time {
+  font-family:'DM Mono',monospace; font-size:.62rem;
+  color:var(--cream-30); white-space:nowrap; min-width:56px; text-align:right;
+}
+
+#tts-label {
+  font-family:'DM Mono',monospace; font-size:.64rem;
+  color:var(--gold); letter-spacing:.1em;
+  white-space:nowrap; max-width:240px;
+  overflow:hidden; text-overflow:ellipsis;
+}
+#tts-wave {
+  width:64px; height:28px; flex-shrink:0;
+}
+#tts-stop {
+  background:none; border:none; cursor:pointer;
+  color:var(--cream-30); font-size:1rem; line-height:1;
+  padding:0 .2rem; transition:color .2s;
+}
+#tts-stop:hover { color:var(--red-soft); }
+
+/* ─── LAUNCH BUTTON ──────────────────────────────────────────── */
+#tts-launch {
+  position:fixed; bottom:2.2rem; right:2rem; z-index:600;
+  display:flex; align-items:center; gap:.55rem;
+  background:rgba(7,7,15,.88); backdrop-filter:blur(14px);
+  border:1px solid rgba(201,168,76,.35); border-radius:40px;
+  padding:.65rem 1.2rem; cursor:pointer; color:var(--gold);
+  font-family:'DM Mono',monospace; font-size:.72rem; letter-spacing:.12em;
+  text-transform:uppercase;
+  transition:all .3s ease; box-shadow:0 4px 28px rgba(0,0,0,.4);
+}
+#tts-launch:hover { border-color:var(--gold); box-shadow:0 6px 36px rgba(201,168,76,.22); transform:translateY(-2px); }
+#tts-launch svg { fill:var(--gold); flex-shrink:0; }
+
 @media(max-width:900px){
   .prob-grid,.sp-grid { grid-template-columns:1fr; gap:3.5rem; }
   .nfr-grid  { grid-template-columns:repeat(2,1fr); }
@@ -782,9 +848,26 @@ section {
   <div class="cnt">08 / 08</div>
 </section>
 
-<!-- ══════════════════════════════════════════════════════════
-     SCRIPT
-══════════════════════════════════════════════════════════════ -->
+<!-- TTS PLAYER BAR -->
+<div id="tts-bar" class="hidden">
+  <button id="tts-play" title="Play / Pause pitch">
+    <svg id="tts-icon-play" viewBox="0 0 16 16"><polygon points="4,2 14,8 4,14"/></svg>
+    <svg id="tts-icon-pause" viewBox="0 0 16 16" style="display:none"><rect x="3" y="2" width="4" height="12" rx="1"/><rect x="9" y="2" width="4" height="12" rx="1"/></svg>
+  </button>
+  <canvas id="tts-wave"></canvas>
+  <span id="tts-label">MARIO PITCH</span>
+  <div id="tts-progress-wrap">
+    <div id="tts-progress-fill"></div>
+  </div>
+  <span id="tts-time">0:00 / 2:00</span>
+  <button id="tts-stop" title="Stop">&#x25A0;</button>
+</div>
+
+<!-- LAUNCH BUTTON (hero) -->
+<button id="tts-launch" title="Hear the 2-minute pitch">
+  <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path d="M10 2a5 5 0 0 1 5 5v3a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5zm-7 9a7 7 0 0 0 13.93 1H15a5 5 0 0 1-9.93-1H5zm5 9v-2a7 7 0 0 0 7-7h-2a5 5 0 0 1-10 0H1a7 7 0 0 0 7 7v2z"/></svg>
+  <span>Hear the pitch</span>
+</button>
 <script>
 /* ── CUSTOM CURSOR ─────────────────────────────────────────── */
 const cur  = document.getElementById('cur');
@@ -876,6 +959,188 @@ const obs = new IntersectionObserver(entries=>{
   entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('in'); });
 },{threshold:.12});
 document.querySelectorAll('.rev').forEach(el=>obs.observe(el));
+
+/* ══════════════════════════════════════════════════════════════
+   TTS PITCH ENGINE
+══════════════════════════════════════════════════════════════ */
+
+// Pitch script: each segment maps to a slide index
+const PITCH = [
+  { slide:0, text:"Meet Mario. The AI hotel concierge that never sleeps, never forgets, and never lets a guest down." },
+  { slide:1, text:"68 percent of hotel complaints start at check-in. Not because staff don't care — because the room isn't ready, there's a queue, and nobody warned anyone. We're fixing that with Mario." },
+  { slide:2, text:"Mario pays off for everyone. For guests: the room is always ready, you're remembered, and you never stand in a queue. For the hotel: staff are freed for high-value interactions, upsell conversion goes up 22 percent, and one-star reviews drop because silent failures get fixed silently. Targets: 40 percent less room-ready wait, zero wrong-room incidents." },
+  { slide:3, text:"Mario orchestrates six specialised agents. He tracks incoming flights and tells housekeeping which floor to prioritise before the guest even lands. He assigns the right room based on learned preferences. He greets guests by voice in their language the moment they walk in. He routes maintenance issues proactively. And he escalates to a human the instant he detects frustration. The guest never waits. The hotel never guesses." },
+  { slide:4, text:"Three non-negotiables shaped every design decision. Latency: voice dies above 800 milliseconds, so we use gpt-realtime-1.5 streaming at the edge. Safety: a wrong room or a data leak destroys trust, so there are hard refusal policies and no personal data ever enters prompt context. Availability: the front desk cannot go dark at 2 am, so we run active-active with a graceful human fallback." },
+  { slide:5, text:"The trade-off we own: speed versus accuracy. We split it. The voice layer uses gpt-5.4-nano for instant replies. Room assignment runs gpt-5.4 asynchronously — triggered before the guest's plane lands, so the answer is already there when they walk through the door." },
+  { slide:6, text:"Two weeks. One pilot hotel. Real guests. Week one: the property management system webhook is live, the voice kiosk prototype is running, and Mario handles check-in intent and room assignment. Week two: guest memory is active, guardrails are hardened, and the CSAT dashboard is live. Success metric: at least 30 percent reduction in check-in wait time. Zero wrong-room incidents." },
+  { slide:7, text:"The hotel that never makes a guest wait for a room that's already ready. Let's build Mario." }
+];
+
+const TOTAL_SECS = 120; // target 2 minutes
+
+// ---------- UI refs ----------
+const bar      = document.getElementById('tts-bar');
+const btnPlay  = document.getElementById('tts-play');
+const iconPlay = document.getElementById('tts-icon-play');
+const iconPause= document.getElementById('tts-icon-pause');
+const fill     = document.getElementById('tts-progress-fill');
+const timeEl   = document.getElementById('tts-time');
+const labelEl  = document.getElementById('tts-label');
+const btnStop  = document.getElementById('tts-stop');
+const launch   = document.getElementById('tts-launch');
+const waveC    = document.getElementById('tts-wave');
+const wCtx     = waveC.getContext('2d');
+waveC.width=128; waveC.height=56;
+
+// ---------- state ----------
+let speaking = false;
+let paused   = false;
+let elapsed  = 0;
+let timer    = null;
+let segIdx   = 0;
+let waveT    = 0;
+let waveRAF  = null;
+let utterances = [];
+
+function fmt(s){ const m=Math.floor(s/60); return `${m}:${String(Math.floor(s%60)).padStart(2,'0')}` }
+
+// ---------- mini waveform ----------
+function drawWave(active){
+  waveC.width=128; // clear
+  const W=128,H=56,bars=28,cx=H/2;
+  for(let i=0;i<bars;i++){
+    const x=i*(W/bars);
+    const amp = active
+      ? (Math.abs(Math.sin(i*.38+waveT)*.45+Math.sin(i*.19+waveT*1.3)*.3+Math.sin(i*.55+waveT*.8)*.25)*cx*.9+3)
+      : 3;
+    const g=wCtx.createLinearGradient(x,cx-amp,x,cx+amp);
+    g.addColorStop(0,'rgba(201,168,76,0)');
+    g.addColorStop(.4,'rgba(201,168,76,.8)');
+    g.addColorStop(.5,'rgba(0,201,177,1)');
+    g.addColorStop(.6,'rgba(201,168,76,.8)');
+    g.addColorStop(1,'rgba(201,168,76,0)');
+    wCtx.fillStyle=g;
+    wCtx.fillRect(x,cx-amp,W/bars-1,amp*2);
+  }
+  if(active){ waveT+=.08; waveRAF=requestAnimationFrame(()=>drawWave(true)); }
+}
+drawWave(false);
+
+// ---------- slide nav helper ----------
+function goToSlide(i){
+  cur_s=i;
+  sections[i].scrollIntoView({behavior:'smooth'});
+  dots.forEach(d=>d.classList.remove('on'));
+  dots[i]&&dots[i].classList.add('on');
+}
+
+// ---------- set UI state ----------
+function setPlaying(val){
+  speaking=val;
+  iconPlay.style.display  = val ? 'none' : '';
+  iconPause.style.display = val ? ''     : 'none';
+  if(val){ cancelAnimationFrame(waveRAF); waveRAF=requestAnimationFrame(()=>drawWave(true)); }
+  else   { cancelAnimationFrame(waveRAF); drawWave(false); }
+}
+
+function updateProgress(){
+  fill.style.width = Math.min(elapsed/TOTAL_SECS*100,100)+'%';
+  timeEl.textContent= fmt(elapsed)+' / '+fmt(TOTAL_SECS);
+}
+
+// ---------- build & queue utterances ----------
+function buildUtterances(){
+  utterances=[];
+  speechSynthesis.cancel();
+  PITCH.forEach((seg,i)=>{
+    const u=new SpeechSynthesisUtterance(seg.text);
+    u.rate  = 0.93;
+    u.pitch = 1.05;
+    u.lang  = 'en-US';
+    // pick a decent voice if available
+    const voices=speechSynthesis.getVoices();
+    const preferred=voices.find(v=>/samantha|karen|daniel|google us english/i.test(v.name));
+    if(preferred) u.voice=preferred;
+    u.onstart=()=>{
+      segIdx=i;
+      goToSlide(seg.slide);
+      labelEl.textContent=[
+        'HERO','THE PROBLEM','WIN-WIN','ARCHITECTURE','NFRs','TRADE-OFFS','THE SPRINT','CLOSING'
+      ][i]||'MARIO PITCH';
+    };
+    u.onend=()=>{
+      if(i===PITCH.length-1) stopPitch();
+    };
+    utterances.push(u);
+  });
+}
+
+// ---------- play ----------
+function startPitch(){
+  if(paused && speechSynthesis.paused){
+    speechSynthesis.resume();
+    paused=false;
+    setPlaying(true);
+    timer=setInterval(()=>{ elapsed=Math.min(elapsed+1,TOTAL_SECS); updateProgress(); },1000);
+    return;
+  }
+  buildUtterances();
+  elapsed=0; segIdx=0;
+  updateProgress();
+  setPlaying(true);
+  bar.classList.remove('hidden');
+  timer=setInterval(()=>{ elapsed=Math.min(elapsed+1,TOTAL_SECS); updateProgress(); },1000);
+  utterances.forEach(u=>speechSynthesis.speak(u));
+}
+
+// ---------- pause ----------
+function pausePitch(){
+  if(speechSynthesis.speaking && !speechSynthesis.paused){
+    speechSynthesis.pause();
+    paused=true;
+    setPlaying(false);
+    clearInterval(timer);
+  }
+}
+
+// ---------- stop ----------
+function stopPitch(){
+  speechSynthesis.cancel();
+  clearInterval(timer);
+  paused=false;
+  setPlaying(false);
+  elapsed=0;
+  updateProgress();
+  labelEl.textContent='MARIO PITCH';
+  setTimeout(()=>bar.classList.add('hidden'),600);
+}
+
+// ---------- wire buttons ----------
+label: {
+  btnPlay.addEventListener('click',()=>{
+    if(speaking) pausePitch(); else startPitch();
+  });
+  btnStop.addEventListener('click', stopPitch);
+  launch.addEventListener('click',()=>{
+    bar.classList.remove('hidden');
+    startPitch();
+    launch.style.opacity='0'; launch.style.pointerEvents='none';
+  });
+  // progress bar click to seek segment
+  document.getElementById('tts-progress-wrap').addEventListener('click',(e)=>{
+    const r=e.currentTarget.getBoundingClientRect();
+    const ratio=(e.clientX-r.left)/r.width;
+    const targetSec=Math.floor(ratio*TOTAL_SECS);
+    const segI=Math.min(Math.floor(ratio*PITCH.length),PITCH.length-1);
+    elapsed=targetSec; updateProgress();
+    speechSynthesis.cancel();
+    clearInterval(timer);
+    const remaining=utterances.slice(segI);
+    remaining.forEach(u=>speechSynthesis.speak(u));
+    setPlaying(true);
+    timer=setInterval(()=>{ elapsed=Math.min(elapsed+1,TOTAL_SECS); updateProgress(); },1000);
+  });
+}
 </script>
 </body>
 </html>
