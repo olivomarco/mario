@@ -1130,11 +1130,11 @@ function armGestureFallback(){
   labelEl.textContent='TAP TO START MARIO';
   const startAfterGesture=()=>{
     gestureFallbackArmed=false;
-    document.removeEventListener('pointerdown', startAfterGesture);
+    document.removeEventListener('click', startAfterGesture);
     document.removeEventListener('keydown', startAfterGesture);
     startPitch();
   };
-  document.addEventListener('pointerdown', startAfterGesture, {once:true});
+  document.addEventListener('click', startAfterGesture, {once:true});
   document.addEventListener('keydown', startAfterGesture, {once:true});
 }
 
