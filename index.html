@@ -1001,6 +1001,8 @@ let segIdx   = 0;
 let waveT    = 0;
 let waveRAF  = null;
 let utterances = [];
+let autoStartAttempted = false;
+let gestureFallbackArmed = false;
 
 function fmt(s){ const m=Math.floor(s/60); return `${m}:${String(Math.floor(s%60)).padStart(2,'0')}` }
 
@@ -1048,6 +1050,12 @@ function updateProgress(){
   timeEl.textContent= fmt(elapsed)+' / 2:00';
 }
 
+function showPitchPlayer(){
+  bar.classList.remove('hidden');
+  launch.style.opacity='0';
+  launch.style.pointerEvents='none';
+}
+
 // ---------- build & queue utterances ----------
 function buildUtterances(){
   utterances=[];
@@ -1088,7 +1096,7 @@ function startPitch(){
   elapsed=0; segIdx=0;
   updateProgress();
   setPlaying(true);
-  bar.classList.remove('hidden');
+  showPitchPlayer();
   timer=setInterval(()=>{ elapsed=Math.min(elapsed+1,TOTAL_SECS); updateProgress(); },1000);
   utterances.forEach(u=>speechSynthesis.speak(u));
 }
@@ -1115,6 +1123,39 @@ function stopPitch(){
   setTimeout(()=>bar.classList.add('hidden'),600);
 }
 
+function armGestureFallback(){
+  if(gestureFallbackArmed || speechSynthesis.speaking || speechSynthesis.pending) return;
+  gestureFallbackArmed=true;
+  setPlaying(false);
+  labelEl.textContent='TAP TO START MARIO';
+  const startAfterGesture=()=>{
+    gestureFallbackArmed=false;
+    document.removeEventListener('pointerdown', startAfterGesture);
+    document.removeEventListener('keydown', startAfterGesture);
+    startPitch();
+  };
+  document.addEventListener('pointerdown', startAfterGesture, {once:true});
+  document.addEventListener('keydown', startAfterGesture, {once:true});
+}
+
+function autoStartPitch(){
+  if(autoStartAttempted) return;
+  autoStartAttempted=true;
+  showPitchPlayer();
+  startPitch();
+  setTimeout(armGestureFallback, 900);
+}
+
+function startWhenVoicesAreReady(){
+  const startSoon=()=>setTimeout(autoStartPitch, 250);
+  if(speechSynthesis.getVoices().length){
+    startSoon();
+    return;
+  }
+  speechSynthesis.addEventListener('voiceschanged', startSoon, {once:true});
+  setTimeout(autoStartPitch, 1200);
+}
+
 // ---------- wire buttons ----------
 label: {
   btnPlay.addEventListener('click',()=>{
@@ -1122,9 +1163,8 @@ label: {
   });
   btnStop.addEventListener('click', stopPitch);
   launch.addEventListener('click',()=>{
-    bar.classList.remove('hidden');
+    showPitchPlayer();
     startPitch();
-    launch.style.opacity='0'; launch.style.pointerEvents='none';
   });
   // progress bar click to seek segment
   document.getElementById('tts-progress-wrap').addEventListener('click',(e)=>{
@@ -1140,6 +1180,12 @@ label: {
     setPlaying(true);
     timer=setInterval(()=>{ elapsed=Math.min(elapsed+1,TOTAL_SECS); updateProgress(); },1000);
   });
+}
+
+if(document.readyState==='loading'){
+  document.addEventListener('DOMContentLoaded', startWhenVoicesAreReady, {once:true});
+} else {
+  startWhenVoicesAreReady();
 }
 </script>
 </body>
